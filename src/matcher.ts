@@ -70,7 +70,14 @@ function findMatch(
 
 async function getCandidates(companyId: string): Promise<InvoiceRow[]> {
   const { rows } = await db.query(
-    `select * from buying_invoice where company_id = $1`,
+    `select *
+     from buying_invoice
+     where company_id = $1
+       and deleted_at is null
+       and invoice_status in ('Pending', 'ToPay')
+       and not exists (
+         select 1 from transaction where transaction.matched_invoice_id = buying_invoice.id
+       )`,
     [companyId],
   );
   return rows;
@@ -85,7 +92,11 @@ export async function runAutoMatching(companySiren: string): Promise<void> {
     `select transaction.*
      from transaction
      join account on account.id = transaction.account_id
-     where account.company_id = $1`,
+     where account.company_id = $1
+       and transaction.amount < 0
+       and transaction.status = 'Booked'
+       and transaction.deleted_at is null
+       and transaction.matched_invoice_id is null`,
     [company.id],
   );
 
