@@ -86,3 +86,57 @@ export function findMatch(
 
   return scored[0].invoice;
 }
+
+function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
+  for (const item of items) {
+    const group = groups.get(key(item));
+    if (group) group.push(item);
+    else groups.set(key(item), [item]);
+  }
+  return groups;
+}
+
+function pickClaimant(claimants: TransactionRow[]): TransactionRow | null {
+  return claimants.length === 1 ? claimants[0] : null;
+}
+
+export function matchAll(
+  transactions: TransactionRow[],
+  invoices: InvoiceRow[],
+): Map<string, string> {
+  const invoicesByAmount = groupBy(invoices, (invoice) => invoice.total_cents);
+  const matches = new Map<string, string>();
+  const taken = new Set<string>();
+
+  let progress = true;
+  while (progress) {
+    progress = false;
+
+    const claims = new Map<InvoiceRow, TransactionRow[]>();
+    for (const transaction of transactions) {
+      if (matches.has(transaction.id)) continue;
+
+      const candidates = (invoicesByAmount.get(-transaction.amount_cents) ?? []).filter(
+        (invoice) => !taken.has(invoice.id),
+      );
+      const invoice = findMatch(transaction, candidates);
+      if (!invoice) continue;
+
+      const claimants = claims.get(invoice);
+      if (claimants) claimants.push(transaction);
+      else claims.set(invoice, [transaction]);
+    }
+
+    for (const [invoice, claimants] of claims) {
+      const winner = pickClaimant(claimants);
+      if (!winner) continue;
+
+      matches.set(winner.id, invoice.id);
+      taken.add(invoice.id);
+      progress = true;
+    }
+  }
+
+  return matches;
+}

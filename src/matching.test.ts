@@ -3,7 +3,7 @@
 process.env.TZ = "Europe/Paris";
 
 import { describe, expect, it } from "vitest";
-import { dayDiff, findMatch, mentions, type InvoiceRow, type TransactionRow } from "./matching";
+import { dayDiff, findMatch, matchAll, mentions, type InvoiceRow, type TransactionRow } from "./matching";
 
 // What pg gives back for transaction.date = '2026-03-29'
 const pgDate = (isoDay: string) => {
@@ -104,5 +104,23 @@ describe("findMatch with labels", () => {
     const a = invoice({ id: "a", supplier_name: "Bureau Vallée" });
     const b = invoice({ id: "b", supplier_name: "Lyreco France" });
     expect(findMatch(transaction({ label: "PRLV SEPA FACT 0512" }), [a, b])).toBeNull();
+  });
+});
+
+describe("matchAll", () => {
+  it("gives an invoice claimed by two transactions to neither", () => {
+    const first = transaction({ id: "first" });
+    const second = transaction({ id: "second" });
+    expect(matchAll([first, second], [invoice()]).size).toBe(0);
+  });
+
+  it("matches a transaction once its rival invoice is taken by another one", () => {
+    const acme = invoice({ id: "acme", supplier_name: "Acme" });
+    const other = invoice({ id: "other", supplier_name: "Other" });
+    const paysAcme = transaction({ id: "pays-acme", label: "VIR ACME" });
+    const unclear = transaction({ id: "unclear", label: "PRLV SEPA" });
+    const matches = matchAll([unclear, paysAcme], [acme, other]);
+    expect(matches.get("pays-acme")).toBe("acme");
+    expect(matches.get("unclear")).toBe("other");
   });
 });

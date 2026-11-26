@@ -2,7 +2,8 @@ import { db } from './src/db';
 import { runAutoMatching } from './src/matcher';
 
 async function main() {
-  await runAutoMatching('900997767');
+  const { matched, eligible } = await runAutoMatching('900997767');
+  console.log(`Matched ${matched} of ${eligible} eligible transactions`);
   await db.end();
 }
 
