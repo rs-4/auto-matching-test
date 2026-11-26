@@ -3,7 +3,7 @@
 process.env.TZ = "Europe/Paris";
 
 import { describe, expect, it } from "vitest";
-import { dayDiff, findMatch, matchAll, mentions } from "./matching";
+import { dayDiff, findMatch, groupBy, matchAll, mentions } from "./matching";
 import type { InvoiceRow } from "./types/invoice";
 import type { TransactionRow } from "./types/transaction";
 
@@ -144,5 +144,23 @@ describe("matchAll", () => {
     const matches = matchAll([unclear, paysAcme], [acme, other]);
     expect(matches.get("pays-acme")).toBe("acme");
     expect(matches.get("unclear")).toBe("other");
+  });
+});
+
+describe("groupBy", () => {
+  it("groups items sharing the same key, in their original order", () => {
+    const groups = groupBy(["apple", "avocado", "banana", "apricot"], (word) => word[0]);
+    expect(groups.get("a")).toEqual(["apple", "avocado", "apricot"]);
+    expect(groups.get("b")).toEqual(["banana"]);
+  });
+
+  it("returns an empty map for an empty list", () => {
+    expect(groupBy([], (item) => item).size).toBe(0);
+  });
+
+  it("keeps keys of different values apart", () => {
+    const groups = groupBy([24000, 24001, 24000], (cents) => cents);
+    expect(groups.get(24000)).toHaveLength(2);
+    expect(groups.get(24001)).toHaveLength(1);
   });
 });
