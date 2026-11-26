@@ -49,10 +49,10 @@ function scoreCandidate(
 ): number {
   let score = Math.abs(dayDiff(transaction.date, invoice.due_date));
 
-  if (
-    mentions(transaction.label, invoice.supplier_name) ||
-    mentions(transaction.label, invoice.invoice_number)
-  ) {
+  if (mentions(transaction.label, invoice.invoice_number)) {
+    score -= 1000;
+  }
+  if (mentions(transaction.label, invoice.supplier_name)) {
     score -= 100;
   }
 
@@ -97,8 +97,13 @@ function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
   return groups;
 }
 
-function pickClaimant(claimants: TransactionRow[]): TransactionRow | null {
-  return claimants.length === 1 ? claimants[0] : null;
+function pickClaimant(invoice: InvoiceRow, claimants: TransactionRow[]): TransactionRow | null {
+  if (claimants.length === 1) return claimants[0];
+
+  const citing = claimants.filter((transaction) =>
+    mentions(transaction.label, invoice.invoice_number),
+  );
+  return citing.length === 1 ? citing[0] : null;
 }
 
 export function matchAll(
@@ -129,7 +134,7 @@ export function matchAll(
     }
 
     for (const [invoice, claimants] of claims) {
-      const winner = pickClaimant(claimants);
+      const winner = pickClaimant(invoice, claimants);
       if (!winner) continue;
 
       matches.set(winner.id, invoice.id);

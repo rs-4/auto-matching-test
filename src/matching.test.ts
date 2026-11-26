@@ -107,11 +107,31 @@ describe("findMatch with labels", () => {
   });
 });
 
+describe("findMatch with invoice numbers", () => {
+  it("prefers the invoice whose number is in the label over a closer due date", () => {
+    const closer = invoice({ id: "closer", supplier_name: "Atlassian", invoice_number: "F-2026-00120" });
+    const cited = invoice({
+      id: "cited",
+      supplier_name: "Atlassian",
+      invoice_number: "F-2026-00134",
+      due_date: pgDate("2026-06-01"),
+    });
+    const payment = transaction({ label: "CB ATLASSIAN F-2026-00134" });
+    expect(findMatch(payment, [closer, cited])?.id).toBe("cited");
+  });
+});
+
 describe("matchAll", () => {
   it("gives an invoice claimed by two transactions to neither", () => {
     const first = transaction({ id: "first" });
     const second = transaction({ id: "second" });
     expect(matchAll([first, second], [invoice()]).size).toBe(0);
+  });
+
+  it("gives a contested invoice to the only transaction that cites its number", () => {
+    const cites = transaction({ id: "cites", label: "PRLV SEPA ACME A-1" });
+    const other = transaction({ id: "other", label: "PRLV SEPA ACME" });
+    expect(matchAll([other, cites], [invoice()]).get("cites")).toBe("i1");
   });
 
   it("matches a transaction once its rival invoice is taken by another one", () => {
