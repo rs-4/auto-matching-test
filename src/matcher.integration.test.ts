@@ -1,24 +1,12 @@
 // runs the real job against the seed in pg
 // and checks the matching rules on concrete seed rows the job got wrong.
 
-import fs from "fs";
-import path from "path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { runAutoMatching } from "./matcher";
+import { resetDatabase } from "./resetDatabase";
 
 const SIREN = "900997767";
-
-async function resetDatabase() {
-  await db.query("drop schema public cascade");
-  await db.query("create schema public");
-  for (const dir of ["migrations", "seeds"]) {
-    const folder = path.join(__dirname, "..", dir);
-    for (const file of fs.readdirSync(folder).filter((f) => f.endsWith(".sql")).sort()) {
-      await db.query(fs.readFileSync(path.join(folder, file), "utf8"));
-    }
-  }
-}
 
 async function matchOf(transactionId: string): Promise<string | null> {
   const { rows } = await db.query(
