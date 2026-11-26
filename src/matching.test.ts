@@ -3,7 +3,9 @@
 process.env.TZ = "Europe/Paris";
 
 import { describe, expect, it } from "vitest";
-import { dayDiff, findMatch, matchAll, mentions, type InvoiceRow, type TransactionRow } from "./matching";
+import { dayDiff, findMatch, matchAll, mentions } from "./matching";
+import type { InvoiceRow } from "./types/invoice";
+import type { TransactionRow } from "./types/transaction";
 
 // What pg gives back for transaction.date = '2026-03-29'
 const pgDate = (isoDay: string) => {

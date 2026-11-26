@@ -1,17 +1,5 @@
-export type TransactionRow = {
-  id: string;
-  amount_cents: number;
-  label: string;
-  date: Date;
-};
-
-export type InvoiceRow = {
-  id: string;
-  supplier_name: string | null;
-  invoice_number: string | null;
-  total_cents: number;
-  due_date: Date;
-};
+import type { InvoiceRow } from "./types/invoice";
+import type { TransactionRow } from "./types/transaction";
 
 const LEGAL_FORMS = new Set(["sa", "sas", "sasu", "sarl", "eurl", "sci"]);
 

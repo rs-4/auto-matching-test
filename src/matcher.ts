@@ -1,11 +1,9 @@
 import type { PoolClient } from "pg";
 import { db } from "./db";
-import { matchAll, type InvoiceRow, type TransactionRow } from "./matching";
-
-export type MatchingSummary = {
-  matched: number;
-  eligible: number;
-};
+import { matchAll } from "./matching";
+import type { InvoiceRow } from "./types/invoice";
+import type { MatchingSummary } from "./types/matching";
+import type { TransactionRow } from "./types/transaction";
 
 async function loadTransactions(client: PoolClient, companyId: string) {
   const { rows } = await client.query<TransactionRow>(
