@@ -85,6 +85,8 @@ export function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
   return groups;
 }
 
+// Several payments for one invoice is usually a duplicate debit: only a cited
+// invoice number is strong enough to pick one of them.
 function pickClaimant(invoice: InvoiceRow, claimants: TransactionRow[]): TransactionRow | null {
   if (claimants.length === 1) return claimants[0];
 
@@ -102,10 +104,14 @@ export function matchAll(
   const matches = new Map<string, string>();
   const taken = new Set<string>();
 
+  // Keep going until a round matches nothing: taking an invoice can make
+  // another transaction's choice unambiguous.
   let progress = true;
   while (progress) {
     progress = false;
 
+    // Collect every claim before assigning, so the result does not depend on
+    // the order transactions come in.
     const claims = new Map<InvoiceRow, TransactionRow[]>();
     for (const transaction of transactions) {
       if (matches.has(transaction.id)) continue;
