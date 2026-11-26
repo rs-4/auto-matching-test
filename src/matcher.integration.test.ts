@@ -1,6 +1,8 @@
 // runs the real job against the seed in pg
 // and checks the matching rules on concrete seed rows the job got wrong.
 
+process.env.TZ = "Europe/Paris";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { runAutoMatching } from "./matcher";
@@ -39,6 +41,14 @@ describe("matching rules on seed examples", () => {
 
   it("does not match a deleted invoice", async () => {
     expect(await matchOf(tx("10"))).toBeNull();
+  });
+
+  it("compares amounts exactly to the cent", async () => {
+    expect(await matchOf(tx("03"))).toBe(inv("03"));
+  });
+
+  it("accepts a due date exactly 30 days later, across the DST change", async () => {
+    expect(await matchOf(tx("07"))).toBe(inv("07"));
   });
 
   it("does not give an already matched invoice to a second transaction", async () => {

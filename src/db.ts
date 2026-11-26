@@ -1,4 +1,6 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
+
+types.setTypeParser(types.builtins.INT8, Number);
 
 export const db = new Pool({
   host: process.env.PGHOST ?? 'localhost',

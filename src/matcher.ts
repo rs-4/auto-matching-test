@@ -2,7 +2,7 @@ import { db } from "./db";
 
 type TransactionRow = {
   id: string;
-  amount: number;
+  amount_cents: number;
   label: string;
   date: Date;
 };
@@ -11,17 +11,24 @@ type InvoiceRow = {
   id: string;
   supplier_name: string;
   invoice_number: string;
-  tax_free_total: number;
-  vat_amount: number;
-  due_date: string;
+  total_cents: number;
+  due_date: Date;
 };
 
 export function normalizeLabel(value: string): string {
   return value.trim().toLowerCase();
 }
 
+function toCalendarDay(value: Date | string): number {
+  if (typeof value === "string") {
+    const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+    return Date.UTC(year, month - 1, day);
+  }
+  return Date.UTC(value.getFullYear(), value.getMonth(), value.getDate());
+}
+
 export function dayDiff(a: Date | string, b: Date | string): number {
-  return Math.floor((new Date(a).getTime() - new Date(b).getTime()) / 86400000);
+  return Math.round((toCalendarDay(a) - toCalendarDay(b)) / 86_400_000);
 }
 
 function scoreCandidate(
@@ -46,11 +53,7 @@ function findMatch(
   invoices: InvoiceRow[],
 ): InvoiceRow | null {
   const candidates = invoices
-    .filter(
-      (invoice) =>
-        invoice.tax_free_total + invoice.vat_amount ===
-        Math.abs(transaction.amount),
-    )
+    .filter((invoice) => invoice.total_cents === -transaction.amount_cents)
     .filter((invoice) => {
       const diff = dayDiff(transaction.date, invoice.due_date);
       return diff >= -30 && diff <= 3;
@@ -70,10 +73,12 @@ function findMatch(
 
 async function getCandidates(companyId: string): Promise<InvoiceRow[]> {
   const { rows } = await db.query(
-    `select *
+    `select id, supplier_name, invoice_number, due_date,
+            round((tax_free_total + vat_amount) * 100)::bigint as total_cents
      from buying_invoice
      where company_id = $1
        and deleted_at is null
+       and due_date is not null
        and invoice_status in ('Pending', 'ToPay')
        and not exists (
          select 1 from transaction where transaction.matched_invoice_id = buying_invoice.id
@@ -89,7 +94,8 @@ export async function runAutoMatching(companySiren: string): Promise<void> {
   } = await db.query(`select * from company where siren = $1`, [companySiren]);
 
   const { rows: transactions } = await db.query<TransactionRow>(
-    `select transaction.*
+    `select transaction.id, transaction.label, transaction.date,
+            round(transaction.amount * 100)::bigint as amount_cents
      from transaction
      join account on account.id = transaction.account_id
      where account.company_id = $1
