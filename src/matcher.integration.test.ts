@@ -51,6 +51,22 @@ describe("matching rules on seed examples", () => {
     expect(await matchOf(tx("07"))).toBe(inv("07"));
   });
 
+  it("does not take SFR for a label that says SFRI SARL", async () => {
+    expect(await matchOf(tx("04"))).not.toBe(inv("04", 1));
+  });
+
+  it("gives no label bonus to an empty invoice number", async () => {
+    expect(await matchOf(tx("13", 2))).not.toBe(inv("13", 3));
+  });
+
+  it("still matches when the invoice has no supplier name", async () => {
+    expect(await matchOf(tx("13", 1))).toBe(inv("13", 1));
+  });
+
+  it("leaves two equally good invoices unmatched", async () => {
+    expect(await matchOf(tx("02"))).toBeNull();
+  });
+
   it("does not give an already matched invoice to a second transaction", async () => {
     expect(await matchOf(tx("05", 1))).toBe(inv("05"));
     expect(await matchOf(tx("05", 2))).toBeNull();

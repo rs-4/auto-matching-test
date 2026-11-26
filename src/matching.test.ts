@@ -3,7 +3,7 @@
 process.env.TZ = "Europe/Paris";
 
 import { describe, expect, it } from "vitest";
-import { dayDiff, findMatch, normalizeLabel, type InvoiceRow, type TransactionRow } from "./matching";
+import { dayDiff, findMatch, mentions, type InvoiceRow, type TransactionRow } from "./matching";
 
 // What pg gives back for transaction.date = '2026-03-29'
 const pgDate = (isoDay: string) => {
@@ -12,8 +12,11 @@ const pgDate = (isoDay: string) => {
 };
 
 describe("matcher", () => {
-  it("normalizes labels", () => {
-    expect(normalizeLabel(" SFR ")).toBe("sfr");
+  it("finds a supplier in a bank label on whole words only", () => {
+    expect(mentions("PRLV SEPA SFR", " SFR ")).toBe(true);
+    expect(mentions("VIR TRANSFERT SFRI SARL", "SFR")).toBe(false);
+    expect(mentions("PRLV SEPA SAGE", "Sage SAS")).toBe(true);
+    expect(mentions("VIR BUREAU VALLEE", "Bureau Vallée")).toBe(true);
   });
 
   it("computes the difference in days", () => {
@@ -75,5 +78,31 @@ describe("findMatch", () => {
     const far = invoice({ id: "far", due_date: pgDate("2026-06-05") });
     const close = invoice({ id: "close", due_date: pgDate("2026-05-13") });
     expect(findMatch(transaction(), [far, close])?.id).toBe("close");
+  });
+});
+
+describe("findMatch with labels", () => {
+  it("does not take SFR for a label that says SFRI SARL", () => {
+    const sfr = invoice({ id: "sfr", supplier_name: "SFR", due_date: pgDate("2026-05-12") });
+    const sfri = invoice({ id: "sfri", supplier_name: "SFRI SARL", due_date: pgDate("2026-05-14") });
+    const payment = transaction({ label: "VIR TRANSFERT SFRI SARL" });
+    expect(findMatch(payment, [sfr, sfri])?.id).toBe("sfri");
+  });
+
+  it("gives no label bonus to an empty invoice number", () => {
+    const sage = invoice({ id: "sage", supplier_name: "Sage SAS", due_date: pgDate("2026-05-13") });
+    const qonto = invoice({ id: "qonto", supplier_name: "Qonto", invoice_number: "", due_date: pgDate("2026-05-30") });
+    const payment = transaction({ label: "PRLV SEPA SAGE" });
+    expect(findMatch(payment, [sage, qonto])?.id).toBe("sage");
+  });
+
+  it("still matches an invoice with no supplier name", () => {
+    expect(findMatch(transaction(), [invoice({ supplier_name: null })])?.id).toBe("i1");
+  });
+
+  it("leaves two equally good invoices unmatched", () => {
+    const a = invoice({ id: "a", supplier_name: "Bureau Vallée" });
+    const b = invoice({ id: "b", supplier_name: "Lyreco France" });
+    expect(findMatch(transaction({ label: "PRLV SEPA FACT 0512" }), [a, b])).toBeNull();
   });
 });
